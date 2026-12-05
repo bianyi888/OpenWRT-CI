@@ -83,7 +83,13 @@ if [[ "${WRT_THEME:-}" == maofan ]]; then
 		git clone --depth=1 --branch v1.1.0 https://github.com/huladabang/luci-theme-maofan.git "$MAOFAN_SRC" || exit 1
 		test "$(git -C "$MAOFAN_SRC" rev-parse HEAD)" = "$MAOFAN_REV" || exit 1
 		mkdir -p ./package || exit 1
-		cp -a "$MAOFAN_SRC/packages/luci-theme-maofan" ./package/
+		# Copy only the pinned theme, dashboard, collector and STUN packages.
+		for MAOFAN_PKG in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+			test -f "$MAOFAN_SRC/packages/$MAOFAN_PKG/Makefile" || exit 1
+			cp -a "$MAOFAN_SRC/packages/$MAOFAN_PKG" ./package/ || exit 1
+		done
+		# Upstream's IPK packer sets this mode; preserve it in source builds too.
+		chmod 0755 ./package/maofan-data/root/etc/init.d/maofan-collector || exit 1
 	) || exit 1
 else
 	UPDATE_PACKAGE "vantage" "anothaDev/luci-theme-vantage" "main"
