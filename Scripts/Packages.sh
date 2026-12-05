@@ -64,14 +64,30 @@ UPDATE_PACKAGE() {
 # 第6参数为清理白名单（空格分隔的精确目录名）：第5参数的短 token（如 "dae"）会用 *$NAME* 模糊匹配，
 # 可能误伤 feeds 里无辜的包（如 feeds/packages/libs/libdaemon），白名单里的目录会被跳过不删。
 UPDATE_PACKAGE "argon" "sbwml/luci-theme-argon" "openwrt-25.12"
-UPDATE_PACKAGE "aurora" "eamonxg/luci-theme-aurora" "master"
-UPDATE_PACKAGE "aurora-config" "eamonxg/luci-app-aurora-config" "master"
+if [[ "${WRT_THEME:-}" != maofan ]]; then
+	UPDATE_PACKAGE "aurora" "eamonxg/luci-theme-aurora" "master"
+	UPDATE_PACKAGE "aurora-config" "eamonxg/luci-app-aurora-config" "master"
+fi
 UPDATE_PACKAGE "fluent" "LazuliKao/luci-theme-fluent" "main"
 UPDATE_PACKAGE "footstrap" "VizzleTF/luci-theme-footstrap" "main"
 UPDATE_PACKAGE "kucat" "sirpdboy/luci-theme-kucat" "master"
 UPDATE_PACKAGE "kucat-config" "sirpdboy/luci-app-kucat-config" "master"
 UPDATE_PACKAGE "shadcn" "eamonxg/luci-theme-shadcn" "main"
-UPDATE_PACKAGE "vantage" "anothaDev/luci-theme-vantage" "main"
+if [[ "${WRT_THEME:-}" == maofan ]]; then
+	# Pin the theme to the reviewed upstream v1.1.0 release.
+	MAOFAN_REV=fdb4a231da7fc8f1bf989ec2ff5b2da5ed925ec1
+	(
+		set -e
+		MAOFAN_SRC=$(mktemp -d) || exit 1
+		trap 'rm -rf -- "$MAOFAN_SRC"' EXIT
+		git clone --depth=1 --branch v1.1.0 https://github.com/huladabang/luci-theme-maofan.git "$MAOFAN_SRC" || exit 1
+		test "$(git -C "$MAOFAN_SRC" rev-parse HEAD)" = "$MAOFAN_REV" || exit 1
+		mkdir -p ./package || exit 1
+		cp -a "$MAOFAN_SRC/packages/luci-theme-maofan" ./package/
+	) || exit 1
+else
+	UPDATE_PACKAGE "vantage" "anothaDev/luci-theme-vantage" "main"
+fi
 
 UPDATE_PACKAGE "momo" "nikkinikki-org/OpenWrt-momo" "main"
 UPDATE_PACKAGE "nikki" "nikkinikki-org/OpenWrt-nikki" "main"

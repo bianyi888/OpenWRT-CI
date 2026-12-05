@@ -6,6 +6,24 @@
 find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "/attendedsysupgrade/d" {} +
 #修改默认主题
 find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" {} +
+# MaoFan registers itself first; set the Arthur default without replacing unrelated user themes.
+if [[ "$WRT_THEME" == maofan ]]; then
+	MAOFAN_UCI_DIR="./package/luci-theme-maofan/root/etc/uci-defaults"
+	test -f "$MAOFAN_UCI_DIR/30-luci-theme-maofan" || exit 1
+	cat > "$MAOFAN_UCI_DIR/90-arthur-maofan-default" <<'EOF' || exit 1
+#!/bin/sh
+case "$(uci -q get luci.main.mediaurlbase)" in
+	""|/luci-static/bootstrap|/luci-static/aurora|/luci-static/vantage)
+		uci set luci.main.mediaurlbase=/luci-static/maofan &&
+			uci commit luci || exit 1
+		;;
+esac
+exit 0
+EOF
+	test -s "$MAOFAN_UCI_DIR/90-arthur-maofan-default" || exit 1
+	chmod +x "$MAOFAN_UCI_DIR/90-arthur-maofan-default" || exit 1
+	sh -n "$MAOFAN_UCI_DIR/90-arthur-maofan-default" || exit 1
+fi
 #可选主题仅注册，不覆盖 WRT_THEME 指定的默认主题
 if [[ "$WRT_THEME" != "vantage" ]]; then
 	VANTAGE_DEFAULTS="./package/luci-theme-vantage/luci-theme-vantage/root/etc/uci-defaults/30_luci-theme-vantage"
@@ -36,8 +54,10 @@ sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
-echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
-echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+if [[ "$WRT_THEME" != maofan ]]; then
+	echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
+	echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+fi
 
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
