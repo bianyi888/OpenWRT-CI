@@ -74,13 +74,13 @@ UPDATE_PACKAGE "kucat" "sirpdboy/luci-theme-kucat" "master"
 UPDATE_PACKAGE "kucat-config" "sirpdboy/luci-app-kucat-config" "master"
 UPDATE_PACKAGE "shadcn" "eamonxg/luci-theme-shadcn" "main"
 if [[ "${WRT_THEME:-}" == maofan ]]; then
-	# Pin the theme to the reviewed upstream v1.1.0 release.
-	MAOFAN_REV=fdb4a231da7fc8f1bf989ec2ff5b2da5ed925ec1
+	# Pin the theme to the upstream v1.2.0 release.
+	MAOFAN_REV=54b7452b9f5504b0c0c1da9eca0a9a531c43539a
 	(
 		set -e
 		MAOFAN_SRC=$(mktemp -d) || exit 1
 		trap 'rm -rf -- "$MAOFAN_SRC"' EXIT
-		git clone --depth=1 --branch v1.1.0 https://github.com/huladabang/luci-theme-maofan.git "$MAOFAN_SRC" || exit 1
+		git clone --depth=1 --branch v1.2.0 https://github.com/huladabang/luci-theme-maofan.git "$MAOFAN_SRC" || exit 1
 		test "$(git -C "$MAOFAN_SRC" rev-parse HEAD)" = "$MAOFAN_REV" || exit 1
 		mkdir -p ./package || exit 1
 		# Copy only the pinned theme, dashboard, collector and STUN packages.
