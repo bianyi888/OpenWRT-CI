@@ -19,9 +19,14 @@ trap 'rm -rf "$WORK"' EXIT
 trap 'exit 1' HUP INT TERM
 fetch() {
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-        --connect-timeout 15 --max-time 300 --retry 2 "$1" -o "$2"
+        --connect-timeout 15 --max-time 300 --retry 2 "$@"
 }
-fetch "https://api.github.com/repos/$REPO/releases/$ENDPOINT" "$WORK/release.json"
+RELEASE_API="https://api.github.com/repos/$REPO/releases/$ENDPOINT"
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GITHUB_TOKEN:-}" ]; then
+    fetch --header "Authorization: Bearer $GITHUB_TOKEN" "$RELEASE_API" -o "$WORK/release.json"
+else
+    fetch "$RELEASE_API" -o "$WORK/release.json"
+fi
 VERSION=$(jq -er '.tag_name' "$WORK/release.json")
 case "$VERSION" in *[!A-Za-z0-9.+_-]*) exit 1;; esac
 echo "$VERSION" | grep -Eq '^v[0-9][A-Za-z0-9.+_-]*-reF1nd$' || exit 1
@@ -39,7 +44,7 @@ HASH=${DIGEST#sha256:}
 [ "${#HASH}" -eq 64 ] || { echo 'Invalid SHA-256 digest length' >&2; exit 1; }
 case "$HASH" in *[!0123456789abcdef]*) echo 'Invalid SHA-256 digest' >&2; exit 1;; esac
 echo "Downloading $NAME"
-fetch "$URL" "$WORK/core.tar.gz"
+fetch "$URL" -o "$WORK/core.tar.gz"
 printf '%s  %s\n' "${DIGEST#sha256:}" "$WORK/core.tar.gz" | sha256sum -c -
 # Extract only one named binary to stdout; never unpack arbitrary archive paths.
 tar -tzf "$WORK/core.tar.gz" > "$WORK/members"
