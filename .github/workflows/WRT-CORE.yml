@@ -48,7 +48,7 @@ on:
 env:
   GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
   WRT_CONFIG: ${{inputs.WRT_CONFIG}}
-  WRT_THEME: ${{ inputs.WRT_CONFIG == 'IPQ60XX-WIFI-NO' && 'maofan' || inputs.WRT_THEME }}
+  WRT_THEME: ${{ inputs.WRT_CONFIG == 'IPQ60XX-WIFI-NO' && 'lxinwrt' || inputs.WRT_THEME }}
   WRT_NAME: ${{inputs.WRT_NAME}}
   WRT_SSID: ${{inputs.WRT_SSID}}
   WRT_WORD: ${{inputs.WRT_WORD}}
@@ -194,6 +194,19 @@ jobs:
           $GITHUB_WORKSPACE/Scripts/Packages.sh
           $GITHUB_WORKSPACE/Scripts/Handles.sh
           $GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh
+          if [[ "$WRT_CONFIG" == IPQ60XX-WIFI-NO ]]; then
+            cp -a "$GITHUB_WORKSPACE/Package/homelab-os" ./package/
+          fi
+
+      - name: Set up Node.js for HomeLab OS
+        if: ${{ inputs.WRT_CONFIG == 'IPQ60XX-WIFI-NO' && !inputs.WRT_TEST }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Build HomeLab OS
+        if: ${{ inputs.WRT_CONFIG == 'IPQ60XX-WIFI-NO' && !inputs.WRT_TEST }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/build-homelab.sh" "$GITHUB_WORKSPACE/wrt/package/homelab-os"
 
       - name: Custom Settings
         run: |
@@ -276,6 +289,23 @@ jobs:
           echo "======================="
           du -h --max-depth=1
           echo "======================="
+
+      - name: Verify Arthur packages
+        if: ${{ inputs.WRT_CONFIG == 'IPQ60XX-WIFI-NO' && !inputs.WRT_TEST }}
+        run: |
+          cd ./wrt/
+          shopt -s nullglob
+          manifests=(bin/targets/qualcommax/ipq60xx/*.manifest)
+          test "${#manifests[@]}" -gt 0
+          for manifest in "${manifests[@]}"; do
+            for pkg in homelab-os luci-theme-lxinwrt luci-theme-maofan momo ttyd; do
+              grep -q "^$pkg - " "$manifest"
+            done
+            if grep -qiE '^[^ ]*(ps-?portal|jailbreak|qhen|qliteout)[^ ]* - ' "$manifest"; then
+              echo "Unexpected PS Portal package in $manifest" >&2
+              exit 1
+            fi
+          done
 
       - name: Package Firmware
         run: |

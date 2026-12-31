@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+
+storage=/mnt/nvme-docker
+data="$storage/apps/hl-home"
+cgroup=/sys/fs/cgroup
+
+if [ "$1" = guardian ] && [ -s /etc/homelab-safeops/pending.json ]; then
+	: # The recovery process must work even when the data disk is unavailable.
+else
+	awk -v mount="$storage" '$2 == mount { found = 1 } END { exit !found }' /proc/mounts || exit 1
+	[ -s "$data/site.json" ] || exit 1
+	if [ "$1" = agent ]; then
+		[ -s "$data/auth.json" ] || exit 1
+	fi
+fi
+
+for controller in cpu memory pids; do
+	grep -qw "$controller" "$cgroup/cgroup.controllers" || {
+		logger -t homelab-os "Required cgroup v2 controller unavailable: $controller"
+		exit 1
+	}
+done
+printf '%s\n' '+cpu +memory +pids' > "$cgroup/cgroup.subtree_control" || {
+	logger -t homelab-os 'Could not enable required cgroup v2 controllers'
+	exit 1
+}

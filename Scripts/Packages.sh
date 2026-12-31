@@ -64,7 +64,7 @@ UPDATE_PACKAGE() {
 # 第6参数为清理白名单（空格分隔的精确目录名）：第5参数的短 token（如 "dae"）会用 *$NAME* 模糊匹配，
 # 可能误伤 feeds 里无辜的包（如 feeds/packages/libs/libdaemon），白名单里的目录会被跳过不删。
 UPDATE_PACKAGE "argon" "sbwml/luci-theme-argon" "openwrt-25.12"
-if [[ "${WRT_THEME:-}" != maofan ]]; then
+if [[ "${WRT_THEME:-}" != maofan && "${WRT_THEME:-}" != lxinwrt ]]; then
 	UPDATE_PACKAGE "aurora" "eamonxg/luci-theme-aurora" "master"
 	UPDATE_PACKAGE "aurora-config" "eamonxg/luci-app-aurora-config" "master"
 fi
@@ -77,7 +77,7 @@ if [[ "${WRT_CONFIG:-}" == IPQ60XX-WIFI-NO ]]; then
 	UPDATE_PACKAGE "lxinwrt" "52Lxcloud/luci-theme-lxinwrt" "dist"
 	test -f ./package/luci-theme-lxinwrt/Makefile || exit 1
 fi
-if [[ "${WRT_THEME:-}" == maofan ]]; then
+if [[ "${WRT_THEME:-}" == maofan || "${WRT_THEME:-}" == lxinwrt ]]; then
 	# Pin the theme to the upstream v1.2.0 release.
 	MAOFAN_REV=54b7452b9f5504b0c0c1da9eca0a9a531c43539a
 	(

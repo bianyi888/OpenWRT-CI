@@ -26,6 +26,7 @@ CONFIG_PACKAGE_coreutils-sha256sum=y
 # CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-cn is not set
 CONFIG_PACKAGE_luci-theme-maofan=y
 CONFIG_PACKAGE_luci-theme-lxinwrt=y
+CONFIG_PACKAGE_homelab-os=y
 CONFIG_PACKAGE_luci-app-maofan=y
 CONFIG_PACKAGE_maofan-data=y
 CONFIG_PACKAGE_maofan-stun=y
