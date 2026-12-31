@@ -108,7 +108,20 @@ UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"
 UPDATE_PACKAGE "diskmanager" "4IceG/luci-app-mini-diskmanager" "main"
 UPDATE_PACKAGE "easytier" "EasyTier/luci-app-easytier" "main"
 UPDATE_PACKAGE "qmodem" "FUjr/QModem" "main"
-UPDATE_PACKAGE "viking" "VIKINGYFY/packages" "main" "" "axonhub gecoosac miniupnpd sing-box luci-app-homeproxy luci-app-timewol luci-app-upnp luci-app-wolplus luci-app-wolultra"
+VIKING_PACKAGES="axonhub gecoosac miniupnpd luci-app-homeproxy luci-app-timewol luci-app-upnp luci-app-wolplus luci-app-wolultra"
+if [[ "${WRT_CONFIG:-}" != IPQ60XX-WIFI-NO ]]; then
+	VIKING_PACKAGES="$VIKING_PACKAGES sing-box"
+fi
+UPDATE_PACKAGE "viking" "VIKINGYFY/packages" "main" "" "$VIKING_PACKAGES"
+
+if [[ "${WRT_CONFIG:-}" == IPQ60XX-WIFI-NO ]]; then
+	rm -rf ./package/packages/sing-box
+	SING_BOX_MAKEFILE=./feeds/packages/net/sing-box/Makefile
+	grep -qF 'https://codeload.github.com/SagerNet/sing-box/tar.gz/v$(PKG_VERSION)?' "$SING_BOX_MAKEFILE" || exit 1
+	sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=1.14.13/; s/^PKG_HASH:=.*/PKG_HASH:=d41e966e1ecad40539ce64df99e86f29e93dd15c09d95b491a805750ccbb4ce6/' "$SING_BOX_MAKEFILE" || exit 1
+	grep -qx 'PKG_VERSION:=1.14.13' "$SING_BOX_MAKEFILE" || exit 1
+	grep -qx 'PKG_HASH:=d41e966e1ecad40539ce64df99e86f29e93dd15c09d95b491a805750ccbb4ce6' "$SING_BOX_MAKEFILE" || exit 1
+fi
 
 UPDATE_PACKAGE "vnt" "lmq8267/luci-app-vnt" "main"
 

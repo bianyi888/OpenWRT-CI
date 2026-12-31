@@ -237,8 +237,8 @@ jobs:
 
           make download -j$(nproc)
 
-      - name: Install verified reF1nd core and Arthur updater
-        if: ${{ !inputs.WRT_TEST }}
+      - name: Install verified reF1nd core
+        if: ${{ !inputs.WRT_TEST && inputs.WRT_CONFIG != 'IPQ60XX-WIFI-NO' }}
         run: |
           bash "$GITHUB_WORKSPACE/Scripts/Refind-Install.sh" "$GITHUB_WORKSPACE/wrt"
 
@@ -301,6 +301,7 @@ jobs:
             for pkg in homelab-os luci-theme-lxinwrt luci-theme-maofan momo ttyd; do
               grep -q "^$pkg - " "$manifest"
             done
+            grep -qE '^sing-box - 1\.14\.13-r[0-9]+$' "$manifest"
             if grep -qiE '^[^ ]*(ps-?portal|jailbreak|qhen|qliteout)[^ ]* - ' "$manifest"; then
               echo "Unexpected PS Portal package in $manifest" >&2
               exit 1
