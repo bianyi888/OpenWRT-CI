@@ -104,7 +104,75 @@ UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"
 UPDATE_PACKAGE "diskmanager" "4IceG/luci-app-mini-diskmanager" "main"
 UPDATE_PACKAGE "easytier" "EasyTier/luci-app-easytier" "main"
 UPDATE_PACKAGE "qmodem" "FUjr/QModem" "main"
-UPDATE_PACKAGE "viking" "VIKINGYFY/packages" "main" "" "axonhub gecoosac miniupnpd sing-box luci-app-homeproxy luci-app-timewol luci-app-upnp luci-app-wolplus luci-app-wolultra"
+UPDATE_PACKAGE "viking" "VIKINGYFY/packages" "main" "" "axonhub gecoosac miniupnpd luci-app-homeproxy luci-app-timewol luci-app-upnp luci-app-wolplus luci-app-wolultra"
+
+# sing-box 用 feeds 官方包并 bump 到最新稳定版 1.14.12（去掉 reF1nd，官方内核）
+# viking 克隆包里的 sing-box 是 1.15 预发布线，必须删掉避免与 feeds 包重名
+rm -rf ./package/packages/sing-box
+SINGBOX_MAKEFILE="./feeds/packages/net/sing-box/Makefile"
+if [ -f "$SINGBOX_MAKEFILE" ]; then
+	sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=1.14.12/" "$SINGBOX_MAKEFILE"
+	sed -i "s/^PKG_HASH:=.*/PKG_HASH:=ea288734cd179247ddf340053c51f67b3cab3fec9ef0cd5cc7a4ab16d81f2c12/" "$SINGBOX_MAKEFILE"
+	echo "sing-box bumped to official 1.14.12"
+else
+	echo "ERROR: feeds sing-box Makefile not found" >&2
+	exit 1
+fi
+
+# PS Portal 越狱插件（固定提交，整目录拷入 package/，不用 UPDATE_PACKAGE 的 pkg 提取模式）
+# 私有资产（TLS 私钥/ADB 密钥）经 GitHub Secret PSPORTAL_KEYS_B64 注入，不进仓库；
+# 两个 APK 为公开 release，构建时下载并校验 sha256。
+(
+	set -e
+	PSPORTAL_REV=134817c9fe3effd02bf339c0001219b77e7c9bf7
+	PSPORTAL_SRC=$(mktemp -d)
+	trap 'rm -rf -- "$PSPORTAL_SRC"' EXIT
+	git clone -q https://github.com/xbcyl813/openwrt-psportal-jailbreak.git "$PSPORTAL_SRC"
+	git -C "$PSPORTAL_SRC" checkout -q "$PSPORTAL_REV"
+	test "$(git -C "$PSPORTAL_SRC" rev-parse HEAD)" = "$PSPORTAL_REV"
+	test -f "$PSPORTAL_SRC/openwrt-psportal-jailbreak/Makefile"
+	cp -a "$PSPORTAL_SRC/openwrt-psportal-jailbreak" ./package/
+	ASSET_DIR="./package/openwrt-psportal-jailbreak/files/usr/share/psportal"
+	test -d "$ASSET_DIR"
+	if [ -z "${PSPORTAL_KEYS_B64:-}" ]; then
+		echo "ERROR: PSPORTAL_KEYS_B64 secret missing" >&2
+		exit 1
+	fi
+	printf '%s' "$PSPORTAL_KEYS_B64" | base64 -d | tar -xzf - -C "$ASSET_DIR"
+	chmod 600 "$ASSET_DIR/leaf_key.pem" "$ASSET_DIR/adbkey"
+	curl -fsSL -o "$ASSET_DIR/psportal-console.apk" \
+		https://github.com/Axixi2233/psportal-console/releases/download/1.3.1/psportal-console-1.3.1.apk
+	curl -fsSL -o "$ASSET_DIR/vulcan-launcher.apk" \
+		https://github.com/krishnanunnir/vulcan-launcher/releases/download/v0.38/vulcan-launcher.apk
+	echo "01bce1d76ba71378c83a5f5f33e525351f6658a4a651cbb1216f94dea11f8091  $ASSET_DIR/psportal-console.apk" | sha256sum -c -
+	echo "c576b06a9ce2363e16aea1d517bbe9994d8ba918bafb40a44af216ba2c1b8287  $ASSET_DIR/vulcan-launcher.apk" | sha256sum -c -
+	# 把 adbkey.pub 注入两条越狱链 payload，并刷新 manifest（等效 prepare-package.py）
+	python3 - "$ASSET_DIR" <<'PYEOF'
+import hashlib, sys
+from pathlib import Path
+dst = Path(sys.argv[1])
+pub = (dst / "adbkey.pub").read_text(encoding="utf-8").strip()
+assert pub and " " in pub, "adbkey.pub format invalid"
+for chain in ("www", "www-fw73"):
+    payload = dst / chain / "root_adb_payload.js"
+    s = payload.read_text(encoding="utf-8")
+    token = 'adbPubKey: "'
+    i = s.rfind(token)
+    assert i >= 0, f"adbPubKey not found in {chain}"
+    i += len(token)
+    j = s.find('"', i)
+    assert j > i, f"adbPubKey unterminated in {chain}"
+    payload.write_bytes((s[:i] + pub + s[j:]).replace("\r\n", "\n").encode("utf-8"))
+    print(f"injected adbPubKey into {chain}/root_adb_payload.js")
+names = ["info.json.jwt", "info.json.jwt.fw73", "leaf_key.pem", "pspp_server.py", "server.pem"] + \
+    [f"{c}/{n}" for c in ("www", "www-fw73")
+     for n in ("index.html", "v8prim.js", "root_adb_payload.js", "root_adb.js", "root_ui.js")]
+lines = [f"{hashlib.sha256((dst / n).read_bytes()).hexdigest()}  {n}" for n in names]
+(dst / "manifest.sha256").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+print("manifest.sha256 refreshed")
+PYEOF
+	echo "psportal plugin staged with assets"
+) || exit 1
 
 UPDATE_PACKAGE "vnt" "lmq8267/luci-app-vnt" "main"
 
@@ -183,5 +251,6 @@ UPDATE_VERSION() {
 if [ -f "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh" ]; then
 	source "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh"
 fi
+
 
 
