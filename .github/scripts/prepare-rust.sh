@@ -5,6 +5,11 @@
 set -euo pipefail
 
 RUST_FEED="$PWD/feeds/packages/lang/rust"
+# Upstream feeds no longer ship lang/rust; skip when absent (no selected package needs rust/host).
+if [ ! -f "$RUST_FEED/rust-values.mk" ]; then
+	echo "rust feed package not present, skipping Rust toolchain preparation"
+	exit 0
+fi
 RUST_MAKEFILE="$RUST_FEED/Makefile"
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPORT_DIR="${GITHUB_WORKSPACE:-$PWD}/build-reports"
