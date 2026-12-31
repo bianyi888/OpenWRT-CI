@@ -131,6 +131,24 @@ fi
 	git -C "$PSPORTAL_SRC" checkout -q "$PSPORTAL_REV"
 	test "$(git -C "$PSPORTAL_SRC" rev-parse HEAD)" = "$PSPORTAL_REV"
 	test -f "$PSPORTAL_SRC/openwrt-psportal-jailbreak/Makefile"
+	# 修复 LuCI「唤醒后打开的应用」下拉空值拦截保存：空值按默认 auto 处理
+	python3 - "$PSPORTAL_SRC/openwrt-psportal-jailbreak/files/usr/share/luci-static/resources/view/psportal-jailbreak/main.js" <<'PYEOF'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+old = "\t\to.default = 'auto';\n\t\to.rmempty = false;"
+new = "\t\to.default = 'auto';\n\t\to.rmempty = true;"
+if new in s:
+    print("wake_app rmempty patch already applied")
+elif old in s:
+    assert s.count(old) == 1, "wake_app patch context not unique"
+    p.write_text(s.replace(old, new), encoding="utf-8")
+    print("wake_app rmempty patch applied")
+else:
+    sys.exit("ERROR: wake_app patch context not found")
+assert new in p.read_text(encoding="utf-8"), "wake_app patch verify failed"
+PYEOF
 	cp -a "$PSPORTAL_SRC/openwrt-psportal-jailbreak" ./package/
 	ASSET_DIR="./package/openwrt-psportal-jailbreak/files/usr/share/psportal"
 	test -d "$ASSET_DIR"
@@ -251,6 +269,7 @@ UPDATE_VERSION() {
 if [ -f "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh" ]; then
 	source "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh"
 fi
+
 
 
 
