@@ -73,6 +73,10 @@ UPDATE_PACKAGE "footstrap" "VizzleTF/luci-theme-footstrap" "main"
 UPDATE_PACKAGE "kucat" "sirpdboy/luci-theme-kucat" "master"
 UPDATE_PACKAGE "kucat-config" "sirpdboy/luci-app-kucat-config" "master"
 UPDATE_PACKAGE "shadcn" "eamonxg/luci-theme-shadcn" "main"
+if [[ "${WRT_CONFIG:-}" == IPQ60XX-WIFI-NO ]]; then
+	UPDATE_PACKAGE "lxinwrt" "52Lxcloud/luci-theme-lxinwrt" "dist"
+	test -f ./package/luci-theme-lxinwrt/Makefile || exit 1
+fi
 if [[ "${WRT_THEME:-}" == maofan ]]; then
 	# Pin the theme to the upstream v1.2.0 release.
 	MAOFAN_REV=54b7452b9f5504b0c0c1da9eca0a9a531c43539a
