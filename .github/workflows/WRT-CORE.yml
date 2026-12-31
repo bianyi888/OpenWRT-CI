@@ -188,6 +188,8 @@ jobs:
           ./scripts/feeds install -a
 
       - name: Custom Packages
+        env:
+          PSPORTAL_KEYS_B64: ${{ secrets.PSPORTAL_KEYS_B64 }}
         run: |
           cd ./wrt/
 
@@ -223,11 +225,6 @@ jobs:
           cd ./wrt/
 
           make download -j$(nproc)
-
-      - name: Install verified reF1nd core and Arthur updater
-        if: ${{ !inputs.WRT_TEST }}
-        run: |
-          bash "$GITHUB_WORKSPACE/Scripts/Refind-Install.sh" "$GITHUB_WORKSPACE/wrt"
 
       - name: Compile Firmware
         if: ${{ !inputs.WRT_TEST }}
